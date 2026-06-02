@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Moto-Trazo Xtreme - Traza y Gana</title>
+    
+    <!-- Enlace dinámico para el manifiesto de la PWA -->
+    <link id="pwa-manifest" rel="manifest">
+    
+    <meta name="theme-color" content="#f97316">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Moto-Trazo">
+    
+    <!-- Iconos de Apple Touch para soporte nativo iOS -->
+    <link rel="apple-touch-icon" href="https://placehold.co/192x192/f97316/ffffff?text=🏍️">
+    
+    <!-- Tailwind CSS & Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * { 
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: none; 
+            user-select: none; 
+            -webkit-user-select: none; 
+        }
+        body { 
+            font-family: 'Fredoka', sans-serif; 
+            background: #0a0f1e; 
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+        .fullscreen-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #0a0f1e;
+        }
+        .game-container {
+            width: 100%;
+            height: 100%;
+            background: #0f172a;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+        .shake-error { animation: shake 0.3s ease-in-out 0s 2; }
+        @keyframes shake { 0%,100%{ transform: translateX(0); } 25%{ transform: translateX(-5px); } 75%{ transform: translateX(5px); } }
+        
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #player-bike {
+            position: absolute;
+            width: 64px;
+            height: 64px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 30;
+        }
+        #start-gate, #end-gate {
+            position: absolute;
+            width: 54px;
+            height: 54px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+        }
+    </style>
+</head>
+<body>
+<div class="fullscreen-container" id="app-root">
+    <div class="game-container" id="game-root">
+        
+        <!-- PANTALLA INICIO -->
+        <div id="screen-intro" class="absolute inset-0 z-50 bg-gradient-to-b from-orange-950 via-slate-900 to-stone-950 flex flex-col justify-between p-5" style="width:100%;height:100%">
+            <div class="text-center mt-4">
+                <div class="flex justify-center gap-2 text-5xl mb-2">
+                    <i class="fas fa-motorcycle text-yellow-400 animate-bounce"></i>
+                    <i class="fas fa-star text-amber-300"></i>
+                    <i class="fas fa-graduation-cap text-cyan-400 animate-pulse"></i>
+                </div>
+                <h1 class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-yellow-300">MOTO-TRAZO</h1>
+                <p class="text-yellow-300 text-sm tracking-widest font-bold">🎯 APRENDE LAS VOCALES JUGANDO 🏍️</p>
+                <div class="flex justify-center items-center gap-2 mt-2">
+                    <span class="bg-indigo-900/60 text-indigo-300 text-[11px] px-3 py-1 rounded-full border border-indigo-700 font-bold">TRAZO PRECISO</span>
+                    <span class="bg-pink-900/60 text-pink-300 text-[11px] px-3 py-1 rounded-full border border-pink-700 font-bold">PWA INSTALABLE</span>
+                </div>
+            </div>
+
+            <!-- Previsualización de la Moto Activa -->
+            <div class="relative h-28 flex flex-col justify-center items-center">
+                <div class="absolute w-36 h-36 bg-orange-500/10 rounded-full blur-2xl animate-pulse"></div>
+                <div id="intro-bike-preview" class="w-24 h-24 flex items-center justify-center drop-shadow-[0_0_15px_rgba(249,115,22,0.4)]"></div>
+                <span id="intro-bike-name" class="text-xs text-orange-400 font-bold mt-1">Cargando moto...</span>
+            </div>
+
+            <!-- Botones de Acción de Inicio -->
+            <div class="flex flex-col gap-2.5 w-full max-w-xs mx-auto mb-4">
+                <button id="btn-start" class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-400 text-black font-black text-xl rounded-2xl shadow-xl flex items-center justify-center gap-3 active:scale-95 transition-all">
+                    <i class="fas fa-play"></i> 🏁 ¡ARRANCA!
+                </button>
+                
+                <div class="flex gap-2">
+                    <button id="btn-garage" class="flex-1 py-2.5 bg-indigo-900/70 hover:bg-indigo-800 text-amber-200 font-bold text-xs rounded-xl flex items-center justify-center gap-2 border border-indigo-700">
+                        <i class="fas fa-motorcycle text-lg"></i> <span>GARAJE</span>
+                    </button>
+                    <button id="btn-parents" class="flex-1 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded-xl flex items-center justify-center gap-2 border border-slate-700">
+                        <i class="fas fa-chalkboard-user text-pink-400 text-lg"></i> <span>MÉTODO</span>
+                    </button>
+                </div>
+
+                <!-- Botón de Instalación PWA Interactiva -->
+                <button id="btn-pwa-install" class="w-full py-2.5 bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 border border-orange-400/30 animate-pulse active:scale-95 transition-all">
+                    <i class="fas fa-mobile-screen-button text-base"></i> <span>📱 INSTALAR COMO APLICACIÓN</span>
+                </button>
+            </div>
+            
+            <div class="text-center text-[10px] text-amber-400/70 flex justify-center gap-2 pb-1"><i class="fas fa-fingerprint"></i> presiona y sigue el camino neón de cada vocal</div>
+        </div>
+
+        <!-- GARAJE -->
+        <div id="screen-garage" class="absolute inset-0 z-40 bg-slate-950 p-4 hidden flex-col justify-between" style="width:100%;height:100%">
+            <div class="flex justify-between items-center border-b border-amber-700 pb-2">
+                <button id="back-garage" class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center text-white"><i class="fas fa-arrow-left"></i></button>
+                <h2 class="text-2xl font-black flex items-center gap-2 text-white"><i class="fas fa-warehouse text-cyan-400"></i> MI GARAJE</h2>
+                <div class="bg-amber-400 text-black px-3 py-1 rounded-full font-black flex gap-1 items-center"><span id="garage-coins">0</span> <i class="fas fa-coins"></i></div>
+            </div>
+
+            <!-- Barra de Progreso Hacia Próxima Desbloqueable -->
+            <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl mt-3">
+                <div class="flex justify-between text-xs text-slate-400 mb-1 font-bold">
+                    <span>🔓 DESBLOQUEO DE NUEVAS MOTOS</span>
+                    <span id="next-bike-percent">0%</span>
+                </div>
+                <div class="w-full bg-slate-950 h-3.5 rounded-full overflow-hidden p-0.5 border border-slate-800">
+                    <div id="next-bike-bar" class="bg-gradient-to-r from-emerald-500 to-cyan-400 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <p id="next-bike-status-text" class="text-[10px] text-amber-400 font-bold mt-1 text-center">¡Sigue ganando monedas para tu próxima moto!</p>
+            </div>
+
+            <div class="flex-grow overflow-y-auto space-y-3 my-3 pr-1" id="bike-list-container"></div>
+            <button id="back-garage2" class="w-full py-3 bg-indigo-700 hover:bg-indigo-600 text-white font-bold rounded-2xl active:scale-95">👑 VOLVER</button>
+        </div>
+
+        <!-- ZONA MÉTODO / PEDIATRA -->
+        <div id="screen-pediatra" class="absolute inset-0 z-40 bg-slate-950 p-5 hidden flex-col justify-between" style="width:100%;height:100%">
+            <div class="flex justify-between items-center border-b border-indigo-800 pb-2">
+                <button id="back-pediatra" class="w-9 h-9 rounded-xl bg-slate-800 text-white"><i class="fas fa-arrow-left"></i></button>
+                <h2 class="text-lg font-black text-pink-400"><i class="fas fa-seedling"></i> MÉTODO PROGRESIVO</h2><span></span>
+            </div>
+            <div class="flex-grow overflow-y-auto space-y-4 text-sm text-slate-200 py-2 pr-1">
+                <div class="bg-indigo-950/40 p-3 rounded-xl"><i class="fas fa-font text-2xl mr-2 text-pink-400"></i> <strong>📚 Vocales por Pasos (a, e, i, o, u):</strong> Cada vocal tiene 3 pistas de trazado. La pista 1 empieza con un 20%, la pista 2 va al 60% y la pista 3 completa la letra al 100%.</div>
+                <div class="bg-pink-950/30 p-3 rounded-xl"><i class="fas fa-palette text-2xl mr-2 text-yellow-400"></i> <strong>🎨 Memoria Inconsciente:</strong> Cada pista de nivel cambia de color. El niño sigue caminos divertidos y brillantes sin verse forzado, adaptando sus músculos al recorrido de la vocal.</div>
+                <div class="bg-emerald-900/30 p-3 rounded-xl"><i class="fas fa-cloud-arrow-down text-2xl mr-2 text-emerald-400"></i> <strong>📦 Exportar como PWA 100% Offline:</strong> Si deseas subir este juego a tu propio hosting escolar, servidor local o biblioteca escolar, pulsa el botón de abajo para empaquetar y descargar los archivos listos de instalación.</div>
+                
+                <button id="btn-export-pwa" class="w-full py-3 bg-slate-800 hover:bg-slate-700 text-emerald-300 rounded-xl flex items-center justify-center gap-2 border border-slate-700 font-bold active:scale-95 transition-all">
+                    <i class="fas fa-download text-lg"></i> Descargar Kit PWA Completo (.zip emulado)
+                </button>
+            </div>
+            <button id="close-pediatra" class="w-full py-3 bg-emerald-700 text-white rounded-2xl">✅ ENTENDIDO</button>
+        </div>
+
+        <!-- MODAL GUÍA DE INSTALACIÓN PWA (SAFARI / OTROS) -->
+        <div id="pwa-guide-modal" class="absolute inset-0 z-50 bg-black/95 flex flex-col items-center justify-center text-center p-6 hidden pointer-events-none">
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-sm w-full space-y-5 pointer-events-auto">
+                <div class="flex justify-center text-5xl text-orange-400">
+                    <i class="fas fa-circle-info animate-pulse"></i>
+                </div>
+                <h3 class="text-2xl font-black text-white">¿Cómo instalar Moto-Trazo?</h3>
+                
+                <!-- Guía dinámica según SO detectado -->
+                <div id="pwa-guide-content" class="text-slate-300 text-sm space-y-3 text-left">
+                    <p class="font-bold text-center text-amber-300">¡Sigue estos sencillos pasos!</p>
+                    <div class="flex items-start gap-3 bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+                        <span class="bg-orange-500 text-black font-black w-6 h-6 flex items-center justify-center rounded-full flex-shrink-0">1</span>
+                        <p>Pulsa el botón de <strong>Compartir</strong> <i class="fas fa-share-nodes text-orange-400"></i> en la barra de tu navegador.</p>
+                    </div>
+                    <div class="flex items-start gap-3 bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+                        <span class="bg-orange-500 text-black font-black w-6 h-6 flex items-center justify-center rounded-full flex-shrink-0">2</span>
+                        <p>Busca y selecciona la opción <strong>"Añadir a pantalla de inicio"</strong> <i class="fas fa-square-plus text-orange-400"></i>.</p>
+                    </div>
+                    <div class="flex items-start gap-3 bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+                        <span class="bg-orange-500 text-black font-black w-6 h-6 flex items-center justify-center rounded-full flex-shrink-0">3</span>
+                        <p>¡Listo! Abre el icono de la moto en tu pantalla para jugar a pantalla completa.</p>
+                    </div>
+                </div>
+
+                <button id="pwa-guide-close" class="w-full py-3 bg-orange-500 hover:bg-orange-600 text-black font-black rounded-2xl active:scale-95">¡ENTENDIDO!</button>
+            </div>
+        </div>
+
+        <!-- JUEGO PRINCIPAL -->
+        <div id="screen-game" class="absolute inset-0 flex flex-col bg-slate-950 hidden" style="width:100%;height:100%">
+            <header class="p-2 bg-black/60 backdrop-blur flex justify-between items-center border-b border-orange-500/40 z-20">
+                <button id="menu-back" class="text-white text-xl px-2"><i class="fas fa-door-open"></i></button>
+                <div class="flex flex-col items-center">
+                    <span id="current-vowel-indicator" class="text-xs text-cyan-400 font-bold tracking-wider">VOCAL A</span>
+                    <span id="current-track-indicator" class="text-[10px] text-amber-400 uppercase font-black">Pista 1 (Fase 20%)</span>
+                </div>
+                <div class="flex items-center gap-2 bg-amber-500/20 px-3 py-1 rounded-full"><span id="game-coins" class="text-amber-300 font-black text-lg">0</span><i class="fas fa-coins text-yellow-400 text-xl"></i></div>
+            </header>
+
+            <div class="relative flex-grow w-full overflow-hidden" id="canvas-wrapper" style="flex:1; position:relative">
+                <canvas id="game-canvas" class="absolute inset-0 w-full h-full z-10" style="width:100%;height:100%"></canvas>
+                <div id="player-bike" class="absolute z-30 pointer-events-none flex items-center justify-center"></div>
+                <div id="start-gate" class="absolute flex flex-col items-center justify-center pointer-events-none z-20"><span class="text-3xl animate-pulse">🟢</span><span class="text-[8px] bg-black/70 px-1 rounded text-white font-bold">SALIDA</span></div>
+                <div id="end-gate" class="absolute flex flex-col items-center justify-center pointer-events-none z-20"><span class="text-3xl">🏁</span><span class="text-[8px] bg-black/70 px-1 rounded text-white font-bold">META</span></div>
+
+                <!-- MODAL FALLO -->
+                <div id="fail-modal" class="absolute inset-0 bg-black/95 flex flex-col items-center justify-center text-center p-5 transition-all duration-300 scale-0 opacity-0 z-40 rounded-2xl pointer-events-none">
+                    <i class="fas fa-skull-crossbones text-7xl text-red-500 mb-3 animate-pulse"></i>
+                    <h3 class="text-3xl font-black text-red-400">¡UPS, TE SALISTE!</h3>
+                    <p class="text-white text-sm my-4">🧸 El monstruo dice: <strong>"¡Sigue la línea y no la sueltes!"</strong></p>
+                    <button id="fail-retry" class="bg-orange-600 text-white px-8 py-3 rounded-full text-xl font-black shadow-xl active:scale-95"><i class="fas fa-rotate-left"></i> REPETIR</button>
+                </div>
+
+                <!-- MODAL VICTORIA -->
+                <div id="win-modal" class="absolute inset-0 bg-gradient-to-b from-yellow-900/95 to-black/95 flex flex-col items-center justify-center text-center p-5 transition-all duration-300 scale-0 opacity-0 z-40 rounded-2xl pointer-events-none">
+                    <i class="fas fa-trophy text-7xl text-yellow-400 mb-2"></i>
+                    <div class="flex gap-2 text-4xl my-2"><i class="fas fa-star text-yellow-400"></i><i class="fas fa-star text-yellow-400"></i><i class="fas fa-star text-yellow-400"></i></div>
+                    <h3 class="text-2xl font-black text-white" id="win-text-title">¡PISTA SUPERADA!</h3>
+                    <p class="text-sm text-cyan-300 mt-1" id="win-text-subtitle">¡Fantástico trazo motor!</p>
+                    <div class="bg-amber-500 text-black px-4 py-2 rounded-full text-2xl font-black my-2 flex gap-2"><span id="win-coins-gained">+10</span><i class="fas fa-coins"></i></div>
+                    <p class="text-[10px] text-slate-300">Monedas listas para canjear por motos premium.</p>
+                    <div class="flex gap-3 mt-4 w-full">
+                        <button id="win-next" class="flex-1 bg-green-600 py-3 rounded-xl font-black text-white"><i class="fas fa-forward"></i> SIGUIENTE</button>
+                        <button id="win-retry" class="flex-1 bg-gray-700 py-3 rounded-xl text-white"><i class="fas fa-redo-alt"></i> REPETIR</button>
+                    </div>
+                </div>
+
+                <div id="mini-skull" class="absolute top-20 right-4 bg-red-900/80 p-2 rounded-full transition-all opacity-0 pointer-events-none z-30"><i class="fas fa-skull text-white text-2xl"></i></div>
+            </div>
+
+            <footer class="bg-black/50 p-2 flex flex-wrap justify-between items-center gap-2 border-t border-amber-500/30">
+                <div class="flex gap-1 overflow-x-auto flex-1 py-1" id="level-selector-row"></div>
+                <button id="clear-btn" class="bg-slate-800 p-2 rounded-xl text-white"><i class="fas fa-eraser"></i></button>
+            </footer>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- MOTOS VECTORIALES DEPORTIVAS REALES ----------
+    function scooterSVG(color){
+        return `<svg class="w-14 h-14" viewBox="0 0 64 64" fill="none" stroke="${color}" stroke-width="3">
+            <circle cx="16" cy="48" r="8" stroke="${color}" stroke-width="3"/>
+            <circle cx="16" cy="48" r="3" fill="${color}"/>
+            <circle cx="48" cy="48" r="8" stroke="${color}" stroke-width="3"/>
+            <circle cx="48" cy="48" r="3" fill="${color}"/>
+            <path d="M16 48 L20 36 C20 30, 28 26, 34 26 L42 26 L48 48" stroke-linecap="round"/>
+            <path d="M34 26 L30 14 L36 12" stroke-linecap="round"/>
+            <path d="M24 26 Q28 20, 36 26" stroke="${color}" stroke-width="4"/>
+            <path d="M48 48 L46 36 L42 26" stroke="${color}"/>
+        </svg>`;
+    }
+
+    function sportSuperbikeSVG(color){
+        return `<svg class="w-14 h-14" viewBox="0 0 64 64" fill="none" stroke="${color}" stroke-width="3">
+            <circle cx="15" cy="46" r="9" stroke="${color}" stroke-width="3.5"/>
+            <circle cx="15" cy="46" r="4" fill="${color}"/>
+            <circle cx="49" cy="46" r="9" stroke="${color}" stroke-width="3.5"/>
+            <circle cx="49" cy="46" r="4" fill="${color}"/>
+            <path d="M15 46 L26 32 L40 32 L49 46" stroke-linecap="round"/>
+            <path d="M26 32 L36 18 L46 20 L49 32" stroke-linecap="round"/>
+            <path d="M18 44 L25 36" stroke="${color}" stroke-width="4" stroke-linecap="round"/>
+            <path d="M30 24 L42 24" stroke="${color}" stroke-width="5" stroke-linecap="round"/>
+        </svg>`;
+    }
+
+    function cruiserChopperSVG(color){
+        return `<svg class="w-14 h-14" viewBox="0 0 64 64" fill="none" stroke="${color}" stroke-width="3">
+            <circle cx="14" cy="48" r="7" stroke="${color}" stroke-width="3"/>
+            <circle cx="50" cy="46" r="10" stroke="${color}" stroke-width="3.5"/>
+            <path d="M14 48 L28 20 L26 10 L34 8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M28 35 L44 35 L50 46" stroke-linecap="round"/>
+            <path d="M32 35 Q38 30, 42 38" stroke="${color}" stroke-width="4"/>
+            <path d="M42 38 L44 24" stroke-linecap="round"/>
+        </svg>`;
+    }
+
+    function motocrossSVG(color){
+        return `<svg class="w-14 h-14" viewBox="0 0 64 64" fill="none" stroke="${color}" stroke-width="3">
+            <circle cx="15" cy="45" r="9" stroke="${color}" stroke-width="2.5" stroke-dasharray="3 3"/>
+            <circle cx="15" cy="45" r="4" fill="${color}"/>
+            <circle cx="49" cy="45" r="9" stroke="${color}" stroke-width="2.5" stroke-dasharray="3 3"/>
+            <circle cx="49" cy="45" r="4" fill="${color}"/>
+            <path d="M15 45 L22 28 L40 28 L49 45" stroke-linecap="round"/>
+            <path d="M22 28 L30 14 L42 16" stroke-linecap="round"/>
+            <path d="M12 24 L22 28" stroke="${color}" stroke-linecap="round"/>
+            <path d="M24 40 L36 30" stroke="${color}" stroke-width="4"/>
+        </svg>`;
+    }
+
+    function futuristicLightCycleSVG(color){
+        return `<svg class="w-14 h-14" viewBox="0 0 64 64" fill="none" stroke="${color}" stroke-width="3">
+            <circle cx="15" cy="46" r="10" stroke="${color}" stroke-width="4.5"/>
+            <circle cx="49" cy="46" r="10" stroke="${color}" stroke-width="4.5"/>
+            <path d="M15 46 Q24 25, 38 25 L49 32 Q50 46, 49 46 Z" fill="rgba(255,255,255,0.05)" stroke-linejoin="round"/>
+            <path d="M20 32 L44 32" stroke="${color}" stroke-width="2" stroke-dasharray="4 2"/>
+            <path d="M30 25 L40 40" stroke="${color}"/>
+        </svg>`;
+    }
+
+    function superbikeXtremeSVG(color){
+        return `<svg class="w-14 h-14" viewBox="0 0 64 64" fill="none" stroke="${color}" stroke-width="3.5">
+            <circle cx="14" cy="46" r="9.5" stroke="${color}" stroke-width="4"/>
+            <circle cx="50" cy="46" r="9.5" stroke="${color}" stroke-width="4"/>
+            <path d="M14 46 L24 26 L42 26 L50 46" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M24 26 L36 14 L45 14" stroke-linecap="round"/>
+            <path d="M16 22 L24 26" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="34" cy="38" r="2.5" fill="#facc15" stroke="none"/>
+        </svg>`;
+    }
+
+    const bikesData = {
+        'mini-naranja': { name: "Retro Vespa Clásica", color: "#f97316", unlocked: true, cost: 0, svg: scooterSVG("#f97316") },
+        'fuego-rojo':  { name: "Ducati Fuego GP", color: "#ef4444", unlocked: false, cost: 35, svg: sportSuperbikeSVG("#ef4444") },
+        'cielo-azul':   { name: "Harley Chopper Urbana", color: "#3b82f6", unlocked: false, cost: 75, svg: cruiserChopperSVG("#3b82f6") },
+        'trueno-verde': { name: "Motocross Kawasaki 450", color: "#22c55e", unlocked: false, cost: 120, svg: motocrossSVG("#22c55e") },
+        'motocross-xtreme': { name: "Tron Cyber Cycle", color: "#ea580c", unlocked: false, cost: 180, svg: futuristicLightCycleSVG("#ea580c") },
+        'futuro-rosa':  { name: "Superbike Neo-Tokyo", color: "#ec4899", unlocked: false, cost: 250, svg: superbikeXtremeSVG("#ec4899") }
+    };
+
+    const vocalesInfo = [
+        { char: 'a', name: "Vocal a", color: "#38bdf8" }, 
+        { char: 'e', name: "Vocal e", color: "#f43f5e" }, 
+        { char: 'i', name: "Vocal i", color: "#eab308" }, 
+        { char: 'o', name: "Vocal o", color: "#10b981" }, 
+        { char: 'u', name: "Vocal u", color: "#f97316" }  
+    ];
+
+    const vowelRawPoints = {
+        'a': [
+            {x: 75, y: 35}, {x: 60, y: 30}, {x: 42, y: 35}, {x: 35, y: 50}, 
+            {x: 42, y: 68}, {x: 60, y: 72}, {x: 75, y: 60}, {x: 75, y: 35}, 
+            {x: 75, y: 55}, {x: 75, y: 72}, {x: 88, y: 72}
+        ],
+        'e': [
+            {x: 30, y: 56}, {x: 70, y: 56}, {x: 70, y: 40}, {x: 55, y: 30}, 
+            {x: 38, y: 38}, {x: 32, y: 53}, {x: 38, y: 68}, {x: 55, y: 72}, 
+            {x: 75, y: 64}
+        ],
+        'i': [
+            {x: 32, y: 70}, {x: 50, y: 50}, {x: 50, y: 30}, {x: 50, y: 55}, 
+            {x: 50, y: 70}, {x: 68, y: 70}
+        ],
+        'o': [
+            {x: 72, y: 35}, {x: 55, y: 30}, {x: 38, y: 40}, {x: 32, y: 54}, 
+            {x: 38, y: 68}, {x: 55, y: 72}, {x: 72, y: 65}, {x: 72, y: 35}, 
+            {x: 85, y: 30}
+        ],
+        'u': [
+            {x: 30, y: 35}, {x: 30, y: 58}, {x: 38, y: 70}, {x: 52, y: 70}, 
+            {x: 60, y: 58}, {x: 60, y: 35}, {x: 60, y: 58}, {x: 60, y: 70}, 
+            {x: 78, y: 70}
+        ]
+    };
+
+    const niveles = [];
+    let levelCounter = 0;
+    vocalesInfo.forEach((vocal) => {
+        for (let trackNum = 1; trackNum <= 3; trackNum++) {
+            let percentLabel = trackNum === 1 ? "20%" : trackNum === 2 ? "60%" : "100%";
+            let rawPoints = vowelRawPoints[vocal.char];
+            
+            let sliceCount = Math.max(2, Math.ceil(rawPoints.length * (trackNum === 1 ? 0.35 : trackNum === 2 ? 0.65 : 1.0)));
+            let slicedPoints = rawPoints.slice(0, sliceCount);
+
+            niveles.push({
+                id: levelCounter,
+                vocalChar: vocal.char,
+                vocalName: vocal.name,
+                color: vocal.color,
+                trackNum: trackNum,
+                percentText: percentLabel,
+                points: slicedPoints,
+                unlocked: levelCounter === 0
+            });
+            levelCounter++;
+        }
+    });
+
+    let currentLevelIdx = 0;
+    let totalCoins = 0;
+    let activeBikeId = "mini-naranja";
+    let currentTracePoints = [];
+    let isDrawing = false;
+    let canvas, ctx;
+    let isLevelCompleted = false;
+
+    let checkpoints = [];
+    let nextCheckpointIdx = 0;
+
+    // Configuración dinámica del Manifiesto de la Web App
+    const pwaManifestData = {
+        "name": "Moto-Trazo Xtreme",
+        "short_name": "Moto-Trazo",
+        "description": "Aprende las vocales jugando con motos de carreras de alta definición.",
+        "start_url": "./",
+        "display": "standalone",
+        "background_color": "#0a0f1e",
+        "theme_color": "#f97316",
+        "orientation": "landscape",
+        "icons": [
+            {
+                "src": "https://placehold.co/192x192/f97316/ffffff?text=🏍️",
+                "sizes": "192x192",
+                "type": "image/png"
+            },
+            {
+                "src": "https://placehold.co/512x512/f97316/ffffff?text=🏍️",
+                "sizes": "512x512",
+                "type": "image/png"
+            }
+        ]
+    };
+
+    // Inyección dinámica del Manifiesto en el DOM mediante URL Blob
+    function injectDynamicManifest() {
+        try {
+            const manifestString = JSON.stringify(pwaManifestData);
+            const blob = new Blob([manifestString], { type: 'application/json' });
+            const manifestURL = URL.createObjectURL(blob);
+            document.getElementById('pwa-manifest').setAttribute('href', manifestURL);
+        } catch (err) {
+            console.error("Error al inyectar el manifiesto dinámico de la PWA", err);
+        }
+    }
+    injectDynamicManifest();
+
+    // Variable para retener el prompt de instalación nativo de la PWA
+    let deferredPrompt;
+
+    // Escucha del evento nativo de instalación antes de que el navegador lo dispare
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        // Mostramos el botón o le añadimos animaciones para llamar la atención del niño
+        const btnInstall = document.getElementById('btn-pwa-install');
+        if (btnInstall) {
+            btnInstall.classList.remove('hidden');
+            btnInstall.classList.add('flex');
+        }
+    });
+
+    // Código nativo para el Service Worker del juego (Offline First)
+    const serviceWorkerCode = `
+        const CACHE_NAME = 'moto-trazo-v2';
+        const ASSETS = [
+            './',
+            './index.html',
+            './manifest.json'
+        ];
+
+        self.addEventListener('install', (e) => {
+            e.waitUntil(
+                caches.open(CACHE_NAME).then((cache) => {
+                    return cache.addAll(ASSETS);
+                }).then(() => self.skipWaiting())
+            );
+        });
+
+        self.addEventListener('activate', (e) => {
+            e.waitUntil(self.clients.claim());
+        });
+
+        self.addEventListener('fetch', (e) => {
+            e.respondWith(
+                caches.match(e.request).then((cachedResponse) => {
+                    return cachedResponse || fetch(e.request);
+                })
+            );
+        });
+    `;
+
+    // Herramienta de Exportación PWA: Descarga de código fuente independiente
+    function downloadPWAPackage() {
+        const indexHtml = document.documentElement.outerHTML;
+        
+        // 1. Descargar index.html
+        triggerFileDownload(indexHtml, 'index.html', 'text/html');
+        // 2. Descargar manifest.json
+        triggerFileDownload(JSON.stringify(pwaManifestData, null, 2), 'manifest.json', 'application/json');
+        // 3. Descargar sw.js
+        triggerFileDownload(serviceWorkerCode, 'sw.js', 'application/javascript');
+    }
+
+    function triggerFileDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 100);
+    }
+
+    // Manejo del botón de instalación interactivo
+    function handlePWAInstallation() {
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then((choiceResult) => {
+                if (choiceResult.outcome === 'accepted') {
+                    console.log('El usuario aceptó la instalación de Moto-Trazo');
+                } else {
+                    console.log('El usuario declinó la instalación');
+                }
+                deferredPrompt = null;
+            });
+        } else {
+            // Si no está listo el prompt nativo (Safari, iOS, Desktop sin soporte), mostramos la guía manual
+            const guideModal = document.getElementById('pwa-guide-modal');
+            if (guideModal) {
+                guideModal.classList.remove('hidden', 'pointer-events-none');
+                guideModal.classList.add('flex');
+            }
+        }
+    }
+
+    function updateCoinsUI(){ 
+        let gc=document.getElementById('garage-coins'); if(gc) gc.innerText = totalCoins;
+        let gc2=document.getElementById('game-coins'); if(gc2) gc2.innerText = totalCoins;
+        updateLockProgress();
+    }
+
+    function updateLockProgress() {
+        let nextBike = null;
+        for (let [id, bike] of Object.entries(bikesData)) {
+            if (!bike.unlocked) {
+                nextBike = bike;
+                break;
+            }
+        }
+
+        let bar = document.getElementById('next-bike-bar');
+        let percentText = document.getElementById('next-bike-percent');
+        let statusText = document.getElementById('next-bike-status-text');
+
+        if (nextBike) {
+            let needed = nextBike.cost;
+            let ratio = Math.min(100, Math.floor((totalCoins / needed) * 100));
+            
+            if (bar) bar.style.width = `${ratio}%`;
+            if (percentText) percentText.innerText = `${ratio}%`;
+            if (statusText) statusText.innerHTML = `Llevas <strong>${totalCoins}</strong> de <strong>${needed}</strong> monedas para desbloquear la <strong>${nextBike.name}</strong>!`;
+        } else {
+            if (bar) bar.style.width = '100%';
+            if (percentText) percentText.innerText = '100%';
+            if (statusText) statusText.innerText = '¡Felicidades! Has desbloqueado todas las motos reales del garaje.';
+        }
+    }
+    
+    function saveProgress(){
+        let unlockedBikes = Object.keys(bikesData).filter(id=>bikesData[id].unlocked);
+        let unlockedLevels = niveles.map((lvl,idx)=> lvl.unlocked ? idx : -1).filter(v=>v>=0);
+        localStorage.setItem('moto_trazo_pwa_full', JSON.stringify({ 
+            coins: totalCoins, 
+            unlockedBikes, 
+            activeBike: activeBikeId, 
+            unlockedLevels, 
+            currentLevelIdx 
+        }));
+    }
+    
+    function loadProgress(){
+        let saved = localStorage.getItem('moto_trazo_pwa_full');
+        if(saved){
+            let data = JSON.parse(saved);
+            totalCoins = data.coins || 0;
+            if(data.unlockedBikes) data.unlockedBikes.forEach(id=>{ if(bikesData[id]) bikesData[id].unlocked=true; });
+            activeBikeId = data.activeBike || "mini-naranja";
+            if(data.unlockedLevels) data.unlockedLevels.forEach(idx=>{ if(niveles[idx]) niveles[idx].unlocked=true; });
+            if(data.currentLevelIdx && data.currentLevelIdx<15) currentLevelIdx = data.currentLevelIdx;
+        }
+        if(!bikesData[activeBikeId]) activeBikeId="mini-naranja";
+        niveles[0].unlocked = true;
+        updateCoinsUI();
+        updateIntroPreview();
+    }
+    
+    function unlockByCoins(){
+        niveles.forEach((lvl,idx)=>{ 
+            if(totalCoins >= idx * 8 && !lvl.unlocked) {
+                lvl.unlocked=true; 
+            }
+        });
+        saveProgress();
+    }
+
+    function updateIntroPreview() {
+        let previewDiv = document.getElementById('intro-bike-preview');
+        let nameSpan = document.getElementById('intro-bike-name');
+        if (previewDiv && nameSpan) {
+            previewDiv.innerHTML = bikesData[activeBikeId].svg;
+            nameSpan.innerText = bikesData[activeBikeId].name.toUpperCase();
+        }
+    }
+
+    // Navegación de pantallas
+    let currentScreen = 'screen-intro';
+    function switchScreen(screenId){
+        document.getElementById('screen-intro').classList.add('hidden');
+        document.getElementById('screen-garage').classList.add('hidden');
+        document.getElementById('screen-pediatra').classList.add('hidden');
+        document.getElementById('screen-game').classList.add('hidden');
+        document.getElementById(screenId).classList.remove('hidden');
+        currentScreen = screenId;
+        
+        if(screenId === 'screen-game'){
+            setTimeout(()=>{ 
+                resizeCanvas(); 
+                loadLevel(currentLevelIdx); 
+                renderLevelSelectors(); 
+                renderGarage(); 
+            }, 50);
+        }
+        if(screenId === 'screen-garage') renderGarage();
+        if(screenId === 'screen-intro') updateIntroPreview();
+    }
+
+    // Canvas y dibujo adaptable
+    function resizeCanvas(){
+        let wrapper = document.getElementById('canvas-wrapper');
+        if(!wrapper || !canvas) return;
+        let rect = wrapper.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+        redrawAll();
+    }
+    
+    function getLevelPointsAbs() {
+        let lvl = niveles[currentLevelIdx];
+        let paddingX = canvas.width * 0.1; 
+        let paddingY = canvas.height * 0.12;
+        let useWidth = canvas.width - (paddingX * 2);
+        let useHeight = canvas.height - (paddingY * 2);
+
+        return lvl.points.map(p => {
+            return {
+                x: paddingX + (p.x / 100) * useWidth,
+                y: paddingY + (p.y / 100) * useHeight
+            };
+        });
+    }
+    
+    function drawGuideCircle(){
+        if(!ctx || !canvas) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        let absPoints = getLevelPointsAbs();
+        if (absPoints.length < 2) return;
+
+        let lvl = niveles[currentLevelIdx];
+
+        ctx.beginPath();
+        ctx.moveTo(absPoints[0].x, absPoints[0].y);
+        for(let i=1; i<absPoints.length; i++){
+            ctx.lineTo(absPoints[i].x, absPoints[i].y);
+        }
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 44; 
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(absPoints[0].x, absPoints[0].y);
+        for(let i=1; i<absPoints.length; i++){
+            ctx.lineTo(absPoints[i].x, absPoints[i].y);
+        }
+        ctx.strokeStyle = lvl.color;
+        ctx.lineWidth = 14; 
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(absPoints[0].x, absPoints[0].y);
+        for(let i=1; i<absPoints.length; i++){
+            ctx.lineTo(absPoints[i].x, absPoints[i].y);
+        }
+        ctx.strokeStyle = '#ffffffaa';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 12]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (lvl.vocalChar === 'i') {
+            let paddingX = canvas.width * 0.1;
+            let paddingY = canvas.height * 0.12;
+            let useWidth = canvas.width - (paddingX * 2);
+            let useHeight = canvas.height - (paddingY * 2);
+            let dotX = paddingX + (50 / 100) * useWidth;
+            let dotY = paddingY + (13 / 100) * useHeight;
+            
+            ctx.beginPath();
+            ctx.arc(dotX, dotY, 9, 0, 2*Math.PI);
+            ctx.fillStyle = lvl.color;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(dotX, dotY, 4, 0, 2*Math.PI);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+        }
+
+        let startPt = absPoints[0];
+        let endPt = absPoints[absPoints.length - 1];
+        
+        let startDiv = document.getElementById('start-gate'); 
+        if(startDiv){ startDiv.style.left = `${startPt.x}px`; startDiv.style.top = `${startPt.y}px`; }
+        let endDiv = document.getElementById('end-gate'); 
+        if(endDiv){ endDiv.style.left = `${endPt.x}px`; endDiv.style.top = `${endPt.y}px`; }
+        
+        if(!isDrawing && !isLevelCompleted) positionBike(startPt.x, startPt.y);
+    }
+
+    function redrawAll() {
+        drawGuideCircle();
+        
+        if (currentTracePoints.length > 1) {
+            ctx.beginPath();
+            ctx.moveTo(currentTracePoints[0].x, currentTracePoints[0].y);
+            for (let i = 1; i < currentTracePoints.length; i++) {
+                ctx.lineTo(currentTracePoints[i].x, currentTracePoints[i].y);
+            }
+            ctx.strokeStyle = bikesData[activeBikeId].color;
+            ctx.lineWidth = 15;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+        }
+    }
+    
+    function positionBike(x,y){ 
+        let bikeDiv = document.getElementById('player-bike'); 
+        if(bikeDiv){ 
+            bikeDiv.style.left = `${x}px`; 
+            bikeDiv.style.top = `${y}px`; 
+            bikeDiv.innerHTML = bikesData[activeBikeId].svg; 
+        } 
+    }
+
+    function checkDistanceToLine(px, py) {
+        let absPoints = getLevelPointsAbs();
+        let minDistance = Infinity;
+
+        for (let i = 0; i < absPoints.length - 1; i++) {
+            let p1 = absPoints[i];
+            let p2 = absPoints[i+1];
+            
+            let A = px - p1.x;
+            let B = py - p1.y;
+            let C = p2.x - p1.x;
+            let D = p2.y - p1.y;
+
+            let dot = A * C + B * D;
+            let lenSq = C * C + D * D;
+            let param = -1;
+            if (lenSq !== 0) param = dot / lenSq;
+
+            let xx, yy;
+            if (param < 0) {
+                xx = p1.x;
+                yy = p1.y;
+            } else if (param > 1) {
+                xx = p2.x;
+                yy = p2.y;
+            } else {
+                xx = p1.x + param * C;
+                yy = p1.y + param * D;
+            }
+
+            let dist = Math.hypot(px - xx, py - yy);
+            if (dist < minDistance) {
+                minDistance = dist;
+            }
+        }
+        return minDistance;
+    }
+    
+    function evaluateProgress(pos){
+        if(isLevelCompleted) return;
+        
+        let distance = checkDistanceToLine(pos.x, pos.y);
+        if(distance > 42) { 
+            failLevel();
+            return;
+        }
+        
+        let absPoints = getLevelPointsAbs();
+        if(nextCheckpointIdx < absPoints.length) {
+            let targetPt = absPoints[nextCheckpointIdx];
+            let distToCheckpoint = Math.hypot(pos.x - targetPt.x, pos.y - targetPt.y);
+            
+            if(distToCheckpoint < 45) {
+                nextCheckpointIdx++;
+            }
+        }
+        
+        if(nextCheckpointIdx === absPoints.length) {
+            completeLevelSuccess();
+        }
+    }
+    
+    function completeLevelSuccess(){
+        if(isLevelCompleted) return;
+        isLevelCompleted = true;
+        isDrawing = false;
+        
+        let lvl = niveles[currentLevelIdx];
+        let reward = Math.floor(8 + (lvl.trackNum * 4)); 
+        totalCoins += reward;
+        
+        updateCoinsUI();
+        unlockByCoins();
+        saveProgress();
+        renderGarage();
+        renderLevelSelectors();
+        
+        document.getElementById('win-coins-gained').innerText = `+${reward}`;
+        document.getElementById('win-text-title').innerText = `¡${lvl.vocalName.toUpperCase()} SUPERADA!`;
+        document.getElementById('win-text-subtitle').innerText = `Completaste de forma exitosa la Pista ${lvl.trackNum} (${lvl.percentText})`;
+        
+        let modal = document.getElementById('win-modal');
+        modal.classList.remove('scale-0','opacity-0','pointer-events-none');
+        modal.classList.add('scale-100','opacity-100','pointer-events-auto');
+        
+        try { 
+            let ac = new (window.AudioContext || window.webkitAudioContext)(); 
+            let o = ac.createOscillator(); 
+            let g = ac.createGain(); 
+            o.connect(g); 
+            g.connect(ac.destination); 
+            o.frequency.value = 880; 
+            g.gain.value = 0.1; 
+            o.start(); 
+            g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+0.5); 
+            setTimeout(()=>ac.close(), 600); 
+        } catch(e){}
+    }
+    
+    function failLevel(){
+        if(isLevelCompleted) return;
+        isDrawing=false;
+        
+        let modal = document.getElementById('fail-modal');
+        modal.classList.remove('scale-0','opacity-0','pointer-events-none');
+        modal.classList.add('scale-100','opacity-100','pointer-events-auto');
+        
+        try { 
+            let ac = new (window.AudioContext || window.webkitAudioContext)(); 
+            let o = ac.createOscillator(); 
+            let g = ac.createGain(); 
+            o.type = 'sawtooth'; 
+            o.frequency.value = 240; 
+            g.gain.value = 0.12; 
+            o.connect(g); 
+            g.connect(ac.destination); 
+            o.start(); 
+            g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+0.35); 
+            setTimeout(()=>ac.close(), 400); 
+        } catch(e){}
+    }
+    
+    function retryFail(){ 
+        let modal = document.getElementById('fail-modal');
+        modal.classList.remove('scale-100','opacity-100','pointer-events-auto');
+        modal.classList.add('scale-0','opacity-0','pointer-events-none'); 
+        
+        clearCurrentTrace(); 
+        isLevelCompleted=false; 
+        isDrawing=false; 
+    }
+    
+    function retryCurrentLevel(){ 
+        clearCurrentTrace(); 
+        isLevelCompleted=false; 
+        redrawAll(); 
+        
+        let modal = document.getElementById('win-modal');
+        modal.classList.remove('scale-100','opacity-100','pointer-events-auto');
+        modal.classList.add('scale-0','opacity-0','pointer-events-none'); 
+    }
+
+    function nextLevel(){
+        if(currentLevelIdx+1 < niveles.length && niveles[currentLevelIdx+1].unlocked){
+            currentLevelIdx++;
+            loadLevel(currentLevelIdx);
+        } else if(currentLevelIdx+1 < niveles.length && !niveles[currentLevelIdx+1].unlocked){
+            let skullDiv = document.getElementById('mini-skull'); 
+            if(skullDiv) {
+                skullDiv.style.opacity='1'; 
+                setTimeout(()=>skullDiv.style.opacity='0', 800);
+            }
+            return;
+        } else { 
+            currentLevelIdx=0; 
+            loadLevel(0); 
+        }
+        
+        let modal = document.getElementById('win-modal');
+        modal.classList.remove('scale-100','opacity-100','pointer-events-auto');
+        modal.classList.add('scale-0','opacity-0','pointer-events-none'); 
+    }
+    
+    function loadLevel(idx){
+        currentLevelIdx = idx;
+        let lvl = niveles[idx];
+        
+        let lvlIcon = document.getElementById('level-icon');
+        if (lvlIcon) {
+            lvlIcon.innerHTML = `🏁`;
+        }
+        
+        document.getElementById('current-vowel-indicator').innerText = lvl.vocalName.toUpperCase();
+        document.getElementById('current-track-indicator').innerText = `Pista ${lvl.trackNum} (${lvl.percentText})`;
+
+        currentTracePoints = [];
+        isLevelCompleted=false;
+        isDrawing=false;
+
+        let failModal = document.getElementById('fail-modal');
+        failModal.classList.remove('scale-100','opacity-100','pointer-events-auto');
+        failModal.classList.add('scale-0','opacity-0','pointer-events-none');
+
+        let winModal = document.getElementById('win-modal');
+        winModal.classList.remove('scale-100','opacity-100','pointer-events-auto');
+        winModal.classList.add('scale-0','opacity-0','pointer-events-none');
+
+        nextCheckpointIdx = 0;
+
+        resizeCanvas();
+        redrawAll();
+        saveProgress();
+    }
+    
+    function clearCurrentTrace(){ 
+        currentTracePoints=[]; 
+        nextCheckpointIdx = 0;
+        redrawAll(); 
+        isLevelCompleted=false; 
+        isDrawing=false; 
+    }
+
+    function getCoord(e){
+        let rect = canvas.getBoundingClientRect();
+        let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        let clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        
+        return { 
+            x: clientX - rect.left, 
+            y: clientY - rect.top 
+        };
+    }
+    
+    function startTrace(e){
+        if(isLevelCompleted) return;
+        e.preventDefault();
+        
+        let pos = getCoord(e);
+        let absPoints = getLevelPointsAbs();
+        let startPt = absPoints[0];
+        
+        if(Math.hypot(pos.x - startPt.x, pos.y - startPt.y) > 42){
+            let skullDiv = document.getElementById('mini-skull'); 
+            if(skullDiv) {
+                skullDiv.style.opacity='1'; 
+                setTimeout(()=>skullDiv.style.opacity='0', 400);
+            }
+            return;
+        }
+        
+        isDrawing=true;
+        nextCheckpointIdx = 0;
+        currentTracePoints=[pos];
+        redrawAll();
+        positionBike(pos.x, pos.y);
+    }
+    
+    function drawMove(e){
+        if(!isDrawing || isLevelCompleted) return;
+        e.preventDefault();
+        
+        let pos = getCoord(e);
+        currentTracePoints.push(pos);
+        
+        redrawAll();
+        positionBike(pos.x, pos.y);
+        evaluateProgress(pos);
+    }
+    
+    function endTrace(){
+        if(!isDrawing || isLevelCompleted){ isDrawing=false; return; }
+        isDrawing=false;
+        
+        if(!isLevelCompleted) {
+            failLevel();
+        }
+    }
+
+    function renderGarage(){
+        let container=document.getElementById('bike-list-container'); 
+        if(!container) return;
+        container.innerHTML='';
+        
+        for(let [id, bike] of Object.entries(bikesData)){
+            let div=document.createElement('div'); 
+            div.className=`p-3 rounded-xl flex justify-between items-center ${activeBikeId===id ? 'bg-orange-800/60 border-2 border-orange-400' : 'bg-slate-800'}`;
+            div.innerHTML=`
+                <div class="flex gap-2 items-center">
+                    <div class="bg-black/30 p-1.5 rounded-lg">${bike.svg}</div>
+                    <div>
+                        <p class="font-bold text-white text-sm">${bike.name}</p>
+                        <div class="flex gap-1 text-xs text-amber-400 items-center mt-0.5"><i class="fas fa-coins"></i> ${bike.cost} monedas</div>
+                    </div>
+                </div>`;
+            
+            let btnArea=document.createElement('div');
+            if(bike.unlocked){
+                if(activeBikeId===id) {
+                    btnArea.innerHTML='<span class="bg-green-600 px-3 py-1.5 rounded-full text-white font-bold text-[10px] flex items-center gap-1">✅ EN USO</span>';
+                } else {
+                    btnArea.innerHTML=`<button class="select-bike-btn bg-amber-500 hover:bg-amber-400 text-black px-3.5 py-1.5 rounded-full font-black text-xs transition-colors" data-id="${id}">EQUIPAR</button>`;
+                }
+            } else {
+                let canAfford = totalCoins >= bike.cost;
+                btnArea.innerHTML=`<button class="buy-bike-btn ${canAfford ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-slate-700 opacity-60 cursor-not-allowed'} text-white px-3 py-1.5 rounded-full flex gap-1 items-center font-bold text-xs transition-colors" data-id="${id}"><span>${bike.cost}</span><i class="fas fa-coins text-yellow-400"></i></button>`;
+            }
+            div.appendChild(btnArea); 
+            container.appendChild(div);
+        }
+        
+        document.querySelectorAll('.select-bike-btn').forEach(btn=>{ 
+            btn.onclick=()=>{ selectBike(btn.dataset.id); }; 
+        });
+        document.querySelectorAll('.buy-bike-btn').forEach(btn=>{ 
+            btn.onclick=()=>{ buyBike(btn.dataset.id); }; 
+        });
+    }
+    
+    function selectBike(id){ 
+        activeBikeId=id; 
+        saveProgress(); 
+        renderGarage(); 
+        if(canvas) redrawAll(); 
+    }
+    
+    function buyBike(id){
+        let bike=bikesData[id]; 
+        if(totalCoins>=bike.cost && !bike.unlocked){ 
+            totalCoins-=bike.cost; 
+            bike.unlocked=true; 
+            saveProgress(); 
+            updateCoinsUI(); 
+            renderGarage(); 
+            selectBike(id); 
+        } else if (totalCoins < bike.cost) { 
+            let skullDiv=document.getElementById('mini-skull'); 
+            if(skullDiv){
+                skullDiv.style.opacity='1'; 
+                skullDiv.classList.add('shake-error');
+                setTimeout(()=>{
+                    skullDiv.style.opacity='0';
+                    skullDiv.classList.remove('shake-error');
+                }, 500);
+            } 
+        }
+    }
+    
+    function renderLevelSelectors(){
+        let row=document.getElementById('level-selector-row'); 
+        if(!row) return; 
+        row.innerHTML='';
+        
+        niveles.forEach((lvl, idx)=>{
+            let btn=document.createElement('button');
+            let isCurrent = currentLevelIdx === idx;
+            btn.className = `flex-shrink-0 w-11 h-11 rounded-xl flex flex-col items-center justify-center font-bold text-xs transition-all ${
+                isCurrent 
+                ? 'bg-amber-400 text-black border-2 border-yellow-300 shadow-lg scale-110 font-black' 
+                : lvl.unlocked 
+                    ? 'bg-slate-800 text-white active:bg-slate-700' 
+                    : 'bg-slate-900 text-slate-600 cursor-not-allowed'
+            }`;
+            
+            btn.innerHTML = lvl.unlocked 
+                ? `<span class="text-xs font-bold leading-none">${lvl.vocalChar.toUpperCase()}</span><span class="text-[8px] opacity-70 leading-none mt-0.5">P${lvl.trackNum}</span>` 
+                : '<i class="fas fa-lock text-[10px]"></i>';
+            
+            btn.onclick = () => {
+                if(lvl.unlocked) {
+                    loadLevel(idx);
+                } else {
+                    let skullDiv = document.getElementById('mini-skull');
+                    if(skullDiv) {
+                        skullDiv.style.opacity = '1';
+                        skullDiv.classList.add('shake-error');
+                        setTimeout(() => {
+                            skullDiv.style.opacity = '0';
+                            skullDiv.classList.remove('shake-error');
+                        }, 500);
+                    }
+                }
+            };
+            row.appendChild(btn);
+        });
+    }
+
+    window.onload = function() {
+        canvas = document.getElementById('game-canvas');
+        if (canvas) ctx = canvas.getContext('2d');
+
+        loadProgress();
+
+        // Registro de eventos para botones de pantalla e interactividad
+        document.getElementById('btn-start').onclick = () => switchScreen('screen-game');
+        document.getElementById('btn-garage').onclick = () => switchScreen('screen-garage');
+        document.getElementById('btn-parents').onclick = () => switchScreen('screen-pediatra');
+
+        document.getElementById('back-garage').onclick = () => switchScreen('screen-intro');
+        document.getElementById('back-garage2').onclick = () => switchScreen('screen-intro');
+        document.getElementById('back-pediatra').onclick = () => switchScreen('screen-intro');
+        document.getElementById('close-pediatra').onclick = () => switchScreen('screen-intro');
+
+        // Registro de los listeners del motor PWA
+        document.getElementById('btn-pwa-install').onclick = handlePWAInstallation;
+        document.getElementById('pwa-guide-close').onclick = () => {
+            const guideModal = document.getElementById('pwa-guide-modal');
+            if (guideModal) {
+                guideModal.classList.add('hidden', 'pointer-events-none');
+                guideModal.classList.remove('flex');
+            }
+        };
+
+        // Exportador de archivos PWA offline
+        document.getElementById('btn-export-pwa').onclick = downloadPWAPackage;
+
+        document.getElementById('menu-back').onclick = () => {
+            switchScreen('screen-intro');
+            clearCurrentTrace();
+        };
+
+        document.getElementById('clear-btn').onclick = () => clearCurrentTrace();
+        document.getElementById('fail-retry').onclick = () => retryFail();
+        document.getElementById('win-retry').onclick = () => retryCurrentLevel();
+        document.getElementById('win-next').onclick = () => nextLevel();
+
+        canvas.addEventListener('mousedown', startTrace);
+        canvas.addEventListener('mousemove', drawMove);
+        window.addEventListener('mouseup', endTrace);
+
+        canvas.addEventListener('touchstart', startTrace, { passive: false });
+        canvas.addEventListener('touchmove', drawMove, { passive: false });
+        window.addEventListener('touchend', endTrace);
+
+        window.addEventListener('resize', resizeCanvas);
+
+        renderGarage();
+        renderLevelSelectors();
+    };
+</script>
+</body>
+</html>
